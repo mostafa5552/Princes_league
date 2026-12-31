@@ -1,0 +1,119 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><title>Princes League</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="assets/app_logo.png">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#04102b;--card:#0a1d4a;--blue:#1565ff;--sky:#6fd3ff;--gold:#ffd25a;--t:#f4f8ff}
+*{box-sizing:border-box;margin:0;font-family:Cairo,sans-serif}
+body{background:radial-gradient(circle at 80% 0,#12398f,var(--bg) 55%) fixed;color:var(--t);min-height:100vh;padding-bottom:30px}
+header{flex-wrap:wrap;position:sticky;top:0;display:flex;gap:12px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#04102bee;border-bottom:2px solid var(--gold);box-shadow:0 0 18px #1565ff99;z-index:2}
+header img{height:40px}h1{font-size:19px;color:var(--gold)}h2{color:var(--sky);text-shadow:0 0 12px var(--blue);margin:8px 0 12px}
+main{max-width:720px;margin:auto;padding:14px}
+nav{position:fixed;top:0;bottom:0;right:0;width:250px;padding:calc(20px + env(safe-area-inset-top)) 12px;background:linear-gradient(160deg,#0d2a6e,#030a1c);transform:translateX(100%);visibility:hidden;transition:.25s;z-index:5;overflow:auto}
+nav.open{transform:none;visibility:visible;box-shadow:0 0 30px var(--blue)}
+nav button{display:block;width:100%;text-align:right;background:none;margin:4px 0}nav button.on{background:var(--blue);box-shadow:0 0 14px var(--sky)}
+button,input,select,textarea{font-size:15px;border-radius:10px;padding:10px;border:1px solid #2c5bc4;background:#071536;color:var(--t);max-width:100%}
+button{cursor:pointer;background:#12398f;font-weight:800}.gold{background:linear-gradient(110deg,#b8861b,var(--gold),#fff3c4,var(--gold));color:#1a1200;border:0}
+input,select,textarea{width:100%;margin:5px 0}
+.card{background:linear-gradient(135deg,var(--card),#071331);border:1px solid #2757c9;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 0 12px #1565ff33}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.row b{flex:1;text-align:center}.score{color:var(--gold);font-size:20px;font-weight:900}
+small{color:var(--sky)}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:center;font-size:14px}td,th{padding:9px 5px;border-bottom:1px solid #1d3f8f}th{color:var(--gold)}tr:nth-child(2) td{background:#ffd25a1f}
+a{color:var(--sky)}
+</style>
+
+<style>#splash{position:fixed;inset:0;background:radial-gradient(#15469f,#020818);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#splash img{width:170px;filter:drop-shadow(0 0 22px var(--sky))}#splash .dev{width:90px;margin-top:50px}#splash h1{font-size:34px;font-weight:900}</style></head><body>
+<div id="splash"><img src="assets/app_logo.png" alt=""><h1>Princes League</h1><img class="dev" src="assets/desha245.png" alt=""><small>DESH.245</small></div>
+<header><button id="menu" aria-label="القائمة">☰</button><img src="assets/app_logo.png" alt=""><h1>Princes League</h1><div id="bar" class="row" style="width:100%;font-size:13px"></div></header>
+<nav></nav><main></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL='https://ynuwkaprgkvaewjxvkgz.supabase.co', SUPABASE_KEY='sb_publishable_mncSMkumGtBhjJd5wcz4JA_c9Bd7r-E';
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const day=v=>v?new Date(v).toLocaleString('ar-EG',{weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'}):'المعاد لسه ما اتحددش';
+const L=i=>'المجموعة '+'أبجدهوزح'[i];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+const VAPID='BABE7O3YBIqX5enhhy9dfnfdXeuy--mfEa7YpBkc3EIMhm1hzQA7hRN_J5_DX276E6klhniMH1iv6hmqEP9pQzw';
+const P={home:'الرئيسية',quizzes:'المسابقات',draw:'القرعة',matches:'المباريات',table:'جدول الترتيب',goals:'الهدافين',assists:'صناع الأهداف',news:'الأخبار',champions:'سجل البطولات',socials:'تابعنا',notify:'الإشعارات'};
+let page='home',D={};
+setTimeout(()=>$('#splash').remove(),4000);
+async function load(){
+ for(const t of ['teams','matches','players','news','champions','socials','draws','settings','quizzes']){
+  const {data,error}=await db.from(t).select(t=='quizzes'?'id,kind,question,a,b,c,coins':'*').order('id');
+  if(error){$('main').textContent='تعذر تحميل البيانات، راجع الاتصال وإعدادات Supabase';return}
+  D[t]=data}
+ const r=await db.rpc('my_answers',{p_device:dev});mine=Object.fromEntries((r.data||[]).map(x=>[x.quiz_id,x.coins]));
+ show();tick()}
+const team=id=>esc(D.teams.find(t=>t.id==id)?.name);
+const table=(h,r)=>`<div class="card scroll"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join('')}</tr>`).join('')}</table></div>`;
+function standings(ids){
+ const s={};D.teams.filter(t=>!ids||ids.includes(t.id)).forEach(t=>s[t.id]={n:esc(t.name),p:0,w:0,d:0,l:0,f:0,a:0,pts:0});
+ D.matches.filter(m=>m.hs!=null&&m.aw!=null).forEach(m=>[[m.home_id,m.hs,m.aw],[m.away_id,m.aw,m.hs]].forEach(([id,f,a])=>{
+  const t=s[id];if(!t||!s[m.home_id]||!s[m.away_id])return;t.p++;t.f+=f;t.a+=a;
+  if(f>a){t.w++;t.pts+=3}else if(f==a){t.d++;t.pts++}else t.l++}));
+ return table(['#','الفريق','لعب','ف','ت','خ','له','عليه','فرق','نقاط'],Object.values(s).sort((x,y)=>y.pts-x.pts||(y.f-y.a)-(x.f-x.a)||y.f-x.f).map((t,i)=>[i+1,t.n,t.p,t.w,t.d,t.l,t.f,t.a,t.f-t.a,`<b>${t.pts}</b>`]))}
+const top=(k,l)=>table(['#','اللاعب','الفريق',l],D.players.filter(p=>p[k]>0).sort((a,b)=>b[k]-a[k]).map((p,i)=>[i+1,esc(p.name),team(p.team_id),p[k]]));
+const cards=(a,f)=>a.map(x=>`<div class="card">${f(x)}</div>`).join('')||'<div class="card">لسه مفيش حاجة هنا</div>';
+const V={
+ matches:()=>cards([...D.matches].sort((a,b)=>(a.kickoff||'9').localeCompare(b.kickoff||'9')),m=>`<div class="row"><b>${logo(D.teams.find(t=>t.id==m.home_id))}<br>${team(m.home_id)}</b><span class="score">${m.hs!=null&&m.aw!=null?m.hs+' - '+m.aw:'VS'}</span><b>${logo(D.teams.find(t=>t.id==m.away_id))}<br>${team(m.away_id)}</b></div><small>${esc(day(m.kickoff))}</small>`),
+ table:()=>groups()?groups().map((g,i)=>`<h2>${L(i)}</h2>`+standings(g.map(t=>t.id))).join(''):standings(),
+ draw:()=>groups()?cards(groups().map((g,i)=>[g,i]),([g,i])=>`<h3 class="score">${L(i)}</h3>${g.map(t=>`<p>${esc(t.name)}</p>`).join('')}`)+'<h2>المباريات</h2>'+V.matches():cards([]),
+goals:()=>top('goals','أهداف'),assists:()=>top('assists','صناعة'),
+ news:()=>cards([...D.news].reverse(),newsCard),quizzes,
+ home:()=>D.quizzes.filter(q=>!(q.id in mine)).map(q=>`<button class="gold" style="width:100%;margin-bottom:8px" data-p="quizzes">السؤال "${esc(q.question)}" نزل، روح حله بسرعة</button>`).join('')+`<h2>الأخبار</h2><div style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory">${[...D.news].reverse().map(n=>`<div class="card" style="flex:0 0 82%;scroll-snap-align:start">${newsCard(n)}</div>`).join('')}</div><h2>الترتيب</h2>`+V.table()+'<h2>المباريات</h2>'+V.matches()+teamsInfo(),
+ champions:()=>cards(D.champions,c=>`<div class="row"><span>${esc(c.season)}</span><b class="score">${pic(c.logo,56)} 🏆 ${esc(c.champion)}</b></div>`),
+ socials:()=>cards(D.socials,s=>/^https?:\/\//.test(s.url)?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`:esc(s.name)),
+ notify:()=>`<div class="card"><p>فعّل الإشعارات عشان توصلك أخبار البطولة. على الآيفون: من زر المشاركة اختار "إضافة إلى الشاشة الرئيسية" وافتح البرنامج من الأيقونة.</p><input id="nm" placeholder="اسمك"><button class="gold" onclick="subscribe()">تفعيل الإشعارات</button><p id="msg"></p></div>`};
+const groups=()=>D.draws.at(-1)?.groups;
+const pic=(u,n=40)=>/^(data:image\/|https:)/.test(u||'')?`<img src="${esc(u)}" alt="" style="width:${n}px;height:${n}px;object-fit:contain;vertical-align:middle;border-radius:8px">`:'';
+const logo=t=>pic(t?.logo)||'🛡️';
+const teamsInfo=()=>'<h2>الفرق</h2>'+cards(D.teams,t=>`<details><summary>${logo(t)} <b>${esc(t.name)}</b></summary>${[1,2].map(i=>t['leader'+i]?`<p class="score">${pic(t['leader'+i+'_img'],56)} الليدر: ${esc(t['leader'+i])}</p>`:'').join('')}${D.players.filter(p=>p.team_id==t.id).map(p=>`<div class="row"><span>${pic(p.photo)} ${esc(p.name)}</span><small>أهداف ${p.goals||0}، صناعة ${p.assists||0}</small></div>`).join('')}</details>`);
+const newsCard=n=>`<h3>${esc(n.title)}</h3>${/\.(mp4|webm|mov)$/i.test(n.media||'')?`<video src="${esc(n.media)}" controls playsinline preload="metadata" style="width:100%;max-height:220px"></video>`:n.media?`<img src="${esc(n.media)}" alt="" style="width:100%;max-height:220px;object-fit:contain">`:''}<p style="white-space:pre-line">${esc(n.body)}</p>`;
+let dev,mine={};try{dev=localStorage.dev||(localStorage.dev=crypto.randomUUID())}catch(e){dev=crypto.randomUUID()}
+const quizzes=()=>cards([...D.quizzes].reverse(),q=>`<small>سؤال ${esc(q.kind)} بـ ${q.coins} 🪙</small><h3>${esc(q.question)}</h3>${q.id in mine?`<p class="score">${mine[q.id]?'إجابة صح، كسبت '+mine[q.id]+' 🪙':'إجابة غلط'}</p>`:['a','b','c'].map((k,i)=>`<button style="width:100%;margin-top:6px" onclick="answer(${q.id},'${i+1}')">${esc(q[k])}</button>`).join('')}`);
+async function answer(id,choice){
+ let name;try{name=localStorage.pname}catch(e){}
+ name=name||prompt('اكتب اسمك');if(!name)return;try{localStorage.pname=name}catch(e){}
+ const {data,error}=await db.rpc('answer_quiz',{p_quiz:id,p_device:dev,p_name:name,p_choice:choice});
+ if(error)return alert(error.message);mine[id]=data;show();tick()}
+function tick(){
+ const s=D.settings?.at(-1)?.starts_at;let t='معاد البطولة قريب';
+ if(s){const end=new Date(s),now=new Date(),add=n=>{const d=new Date(now);d.setMonth(d.getMonth()+n);return d};
+  if(end<=now)t='البطولة بدأت 🔥';else{let m=(end.getFullYear()-now.getFullYear())*12+end.getMonth()-now.getMonth();if(add(m)>end)m--;const r=Math.floor((end-add(m))/1000);
+  t=`⏳ ${m} شهر ${Math.floor(r/86400)} يوم ${Math.floor(r/3600)%24} ساعة ${Math.floor(r/60)%60} دقيقة ${r%60} ثانية`}}
+ $('#bar').innerHTML=`<span>${t}</span><b class="score">🪙 ${Object.values(mine).reduce((a,b)=>a+b,0)}</b>`}
+setInterval(tick,1000);
+function show(){
+ $('nav').innerHTML=Object.entries(P).map(([k,v])=>`<button class="${k==page?'on':''}" data-p="${k}">${v}</button>`).join('');
+ if(D.socials)$('main').innerHTML=`<h2>${P[page]}</h2>`+V[page]()}
+$('#menu').onclick=e=>{e.stopPropagation();$('nav').classList.toggle('open')};
+document.onclick=e=>{const p=e.target.dataset.p;if(p){page=p;show()}$('nav').classList.remove('open')};
+async function askPush(){
+ let on=false;
+ try{on=Notification.permission=='granted'&&!!await(await navigator.serviceWorker.ready).pushManager.getSubscription()}catch(e){}
+ if(on)return;
+ let name='';try{name=localStorage.pname||''}catch(e){}
+ const d=document.createElement('div');d.id='pop';d.style.cssText='position:fixed;inset:0;background:#000b;z-index:8;display:flex;align-items:center;justify-content:center;padding:20px';
+ const denied=window.Notification&&Notification.permission=='denied';
+ d.innerHTML=`<div class="card" style="width:100%;max-width:360px"><h2>🔔 فعّل الإشعارات</h2><p>${denied?'الإشعارات مرفوضة. افتح إعدادات التليفون، شغّل إشعارات البرنامج أو المتصفح، وبعدين دوس تفعيل.':'عشان توصلك المباريات والأخبار والأسئلة أول بأول.'}</p><input id="nm" placeholder="اسمك" value="${esc(name)}"><button class="gold" onclick="subscribe()">تفعيل الإشعارات</button> <button onclick="$('#pop').remove()">بعدين</button><p id="msg"></p></div>`;
+ document.body.prepend(d)}
+setTimeout(askPush,4200);
+async function subscribe(){
+ const say=t=>$('#msg').textContent=t,name=$('#nm').value.trim();
+ if(!name)return say('اكتب اسمك الأول');
+ if(!('PushManager' in window))return say('المتصفح ده مش بيدعم الإشعارات');
+ try{
+  if(await Notification.requestPermission()!='granted')return say('الإشعارات مرفوضة، فعّلها من إعدادات المتصفح');
+  const reg=await navigator.serviceWorker.ready;
+  const key=Uint8Array.from(atob(VAPID.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  const {error}=await db.rpc('subscribe',{p_name:name,p_sub:sub.toJSON()});
+  if(!error){try{localStorage.pname=name}catch(e){}setTimeout(()=>$('#pop')?.remove(),1500)}
+  say(error?'حصل خطأ: '+error.message:'تم تفعيل الإشعارات ✅')
+ }catch(e){say('حصل خطأ: '+e.message)}}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+show();load();
+db.channel('live').on('postgres_changes',{event:'*',schema:'public'},load).subscribe();
+</script></body></html>
